@@ -1,10 +1,8 @@
-"""Build a Windows executable with an embedded Python and Tcl/Tk runtime."""
+"""Build the Windows ZIP with its own Python and Tcl/Tk runtime."""
 
-import hashlib
 import os
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -25,11 +23,10 @@ def main():
     output = source / "dist"
     output.mkdir(exist_ok=True)
     bundle_name = f"12306-railway-receipt-renamer-v{APP_VERSION}-windows-x64"
-    framework = Path(os.environ["WINDIR"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319"
 
     with tempfile.TemporaryDirectory(prefix="package-", dir=output) as temp:
         staging = Path(temp)
-        bundle = staging / "bundle"
+        bundle = staging / bundle_name
         runtime = bundle / "runtime"
         runtime.mkdir(parents=True)
         app = bundle / "app"
@@ -52,29 +49,19 @@ def main():
                             ignore=shutil.ignore_patterns("__pycache__"))
         pdf_licenses = next(packages.glob("pypdfium2-*.dist-info/licenses"))
         shutil.copytree(pdf_licenses, bundle / "licenses" / "pypdfium2")
-
-        archive = Path(shutil.make_archive(str(staging / "payload"), "zip", bundle))
-        with archive.open("rb") as payload:
-            checksum = hashlib.file_digest(payload, "sha256").hexdigest()
-        metadata = staging / "BuildInfo.cs"
-        metadata.write_text(
-            f'[assembly: System.Reflection.AssemblyVersion("{APP_VERSION}.0")]\n'
-            f'internal static class BuildInfo {{ internal const string BundleId = "{APP_VERSION}-{checksum[:16]}"; }}\n',
+        shutil.copy2(source / "README.md", bundle)
+        (bundle / "启动.cmd").write_text(
+            '@echo off\nstart "" /D "%~dp0" "%~dp0runtime\\pythonw.exe" -E -s "%~dp0app\\launcher.py"\n',
             encoding="ascii",
+            newline="\r\n",
         )
-        executable = staging / (bundle_name + ".exe")
-        subprocess.run([
-            str(framework / "csc.exe"), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
-            "/reference:System.Windows.Forms.dll", "/reference:System.IO.Compression.dll",
-            f"/win32icon:{source / 'app.ico'}", f"/resource:{archive},runtime.zip",
-            f"/out:{executable}", str(source / "WindowsLauncher.cs"), str(metadata),
-        ], check=True)
-        destination = output / executable.name
+        archive = Path(shutil.make_archive(str(staging / bundle_name), "zip", staging, bundle_name))
+        destination = output / archive.name
         # A Windows TemporaryDirectory has private ACLs. Create a new file
         # alongside the destination so the release inherits the output ACL.
         pending = output / f".{uuid4().hex}.pending"
         try:
-            shutil.copyfile(executable, pending)
+            shutil.copyfile(archive, pending)
             os.replace(pending, destination)
         finally:
             pending.unlink(missing_ok=True)
