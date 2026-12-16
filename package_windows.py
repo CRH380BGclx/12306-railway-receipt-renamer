@@ -1,13 +1,16 @@
-"""Build the Windows ZIP with the Python and Tcl/Tk runtime from the build machine."""
+"""Build a Windows executable with an embedded Python and Tcl/Tk runtime."""
 
+import hashlib
 import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from uuid import uuid4
 
-import pymupdf
+import pypdfium2
 
 from core import APP_VERSION
 
@@ -18,18 +21,19 @@ def main():
 
     source = Path(__file__).resolve().parent
     runtime_home = Path(sys.base_prefix)
-    pdf_reader = Path(pymupdf.__file__).resolve().parent
+    packages = Path(pypdfium2.__file__).resolve().parent.parent
     output = source / "dist"
     output.mkdir(exist_ok=True)
     bundle_name = f"12306-railway-receipt-renamer-v{APP_VERSION}-windows-x64"
+    framework = Path(os.environ["WINDIR"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319"
 
     with tempfile.TemporaryDirectory(prefix="package-", dir=output) as temp:
         staging = Path(temp)
-        bundle = staging / bundle_name
+        bundle = staging / "bundle"
         runtime = bundle / "runtime"
         runtime.mkdir(parents=True)
         app = bundle / "app"
-        vendor = app / "vendor" / "pymupdf"
+        vendor = app / "vendor"
         vendor.mkdir(parents=True)
 
         for folder in ("DLLs", "Lib", "tcl"):
@@ -43,20 +47,37 @@ def main():
 
         for name in ("launcher.py", "app.py", "backend.py", "core.py", "diagnostics.py", "app.ico"):
             shutil.copy2(source / name, app)
-        for file in pdf_reader.iterdir():
-            if file.is_file() and file.suffix in {".py", ".pyd", ".dll"}:
-                shutil.copy2(file, vendor)
-        pdf_notice = next(pdf_reader.parent.glob("pymupdf-*.dist-info/COPYING"))
-        shutil.copy2(pdf_notice, bundle / "PyMuPDF-COPYING.txt")
-        shutil.copy2(source / "README.md", bundle)
+        for name in ("pypdfium2", "pypdfium2_cfg", "pypdfium2_raw"):
+            shutil.copytree(packages / name, vendor / name,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        pdf_licenses = next(packages.glob("pypdfium2-*.dist-info/licenses"))
+        shutil.copytree(pdf_licenses, bundle / "licenses" / "pypdfium2")
 
-        (bundle / "启动.cmd").write_text(
-            '@echo off\nstart "" /D "%~dp0" "%~dp0runtime\\pythonw.exe" -E -s "%~dp0app\\launcher.py"\n',
-            encoding="ascii", newline="\r\n")
-
-        archive = Path(shutil.make_archive(str(staging / bundle_name), "zip", staging, bundle_name))
-        destination = output / archive.name
-        os.replace(archive, destination)
+        archive = Path(shutil.make_archive(str(staging / "payload"), "zip", bundle))
+        with archive.open("rb") as payload:
+            checksum = hashlib.file_digest(payload, "sha256").hexdigest()
+        metadata = staging / "BuildInfo.cs"
+        metadata.write_text(
+            f'[assembly: System.Reflection.AssemblyVersion("{APP_VERSION}.0")]\n'
+            f'internal static class BuildInfo {{ internal const string BundleId = "{APP_VERSION}-{checksum[:16]}"; }}\n',
+            encoding="ascii",
+        )
+        executable = staging / (bundle_name + ".exe")
+        subprocess.run([
+            str(framework / "csc.exe"), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+            "/reference:System.Windows.Forms.dll", "/reference:System.IO.Compression.dll",
+            f"/win32icon:{source / 'app.ico'}", f"/resource:{archive},runtime.zip",
+            f"/out:{executable}", str(source / "WindowsLauncher.cs"), str(metadata),
+        ], check=True)
+        destination = output / executable.name
+        # A Windows TemporaryDirectory has private ACLs. Create a new file
+        # alongside the destination so the release inherits the output ACL.
+        pending = output / f".{uuid4().hex}.pending"
+        try:
+            shutil.copyfile(executable, pending)
+            os.replace(pending, destination)
+        finally:
+            pending.unlink(missing_ok=True)
         print(destination)
 
 

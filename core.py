@@ -15,7 +15,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 APP_NAME = "中国铁路12306铁路发票改名助手"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 HISTORY = ".railway_rename_history"
 DATE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")
 TIME = re.compile(r"(\d{1,2})\s*[:：]\s*(\d{2})\s*开")
@@ -82,23 +82,30 @@ def parse_ofd(path: Path):
 
 
 def parse_pdf(path: Path):
-    import pymupdf
+    import pypdfium2
 
-    with pymupdf.open(path) as document:
-        if len(document) != 1 or document.needs_pass:
+    with pypdfium2.PdfDocument(path) as document:
+        if len(document) != 1:
             raise ValueError("仅支持未加密、一页一张的铁路电子客票")
         page = document[0]
-        scale_x, scale_y = 210 / page.rect.width, 140 / page.rect.height
-        objects = []
-        for block in page.get_text("dict")["blocks"]:
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    text = span["text"].strip()
-                    if text:
-                        # Convert PDF point positions to the OFD 210 x 140 grid.
-                        # MuPDF bbox begins at glyph ascenders, near OFD y.
-                        objects.append((span["bbox"][0] * scale_x,
-                                        span["bbox"][1] * scale_y, text))
+        text = page.get_textpage()
+        width, height = page.get_size()
+
+        def region(left, top, right, bottom):
+            # PDF coordinates start at the bottom, unlike the OFD grid.
+            return text.get_text_bounded(left * width / 210, (140 - bottom) * height / 140,
+                                         right * width / 210, (140 - top) * height / 140)
+
+        heading = text.get_text_bounded()
+        objects = [
+            (0, 0, heading),
+            (9, 46, region(7, 41, 80, 56)),
+            (95, 29, region(80, 25, 120, 37)),
+            (9, 29, region(8, 25, 80, 36)),
+            (135, 29, region(120, 25, 205, 36)),
+            (135, 46, region(120, 42, 205, 54)),
+            (78, 46, region(70, 42, 120, 54)),
+        ]
     return fields_from_objects(objects, ofd=False)
 
 
