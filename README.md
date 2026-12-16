@@ -6,7 +6,7 @@ Windows 图形工具，可批量重命名铁路电子客票的 PDF 和 OFD 文�
 
 ## 下载和运行
 
-打开 [GitHub Releases](https://github.com/CRH380BGclx/12306-railway-receipt-renamer/releases/latest)，下载 Windows x64 的 ZIP 包。解压整个文件夹后，双击 `RailwayReceiptRenamer.exe`，无需另装 Python。
+从 GitHub Releases 下载 Windows x64 的 ZIP 包。解压整个文件夹后，双击 `启动.cmd`，无需另装 Python。[下载页](https://github.com/CRH380BGclx/12306-railway-receipt-renamer/releases/latest)
 
 ### 从源码运行
 
@@ -35,6 +35,6 @@ py -m venv .venv
 .\build.ps1
 ```
 
-打包文件位于 `dist\RailwayReceiptRenamer\`。分享时请压缩整个目录，包括程序所需的文件。
+请在 Windows x64 上用 Python 官方完整安装版执行打包脚本。生成的 ZIP 位于 `dist\`，包含程序和 Python 运行环境。
 
 PDF 文字提取使用 [PyMuPDF](https://github.com/pymupdf/PyMuPDF)。PyMuPDF 由 Artifex 以 GNU AGPL v3 或商业许可提供。
