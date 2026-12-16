@@ -1,10 +1,14 @@
-# 铁路发票改名助手
+# 中国铁路12306铁路发票改名助手
 
 Windows 图形工具，可批量重命名铁路电子客票的 PDF 和 OFD 文件。程序在本机读取票面，以乘车日期、开车时间、车次、站点和席别生成文件名。
 
 `2026年01月21日11：15开 G1688福州南站-福州站 二等座.pdf`
 
-## 运行
+## 下载和运行
+
+打开 [GitHub Releases](https://github.com/CRH380BGclx/12306-railway-receipt-renamer/releases/latest)，下载 Windows x64 的 ZIP 包。解压整个文件夹后，双击 `RailwayReceiptRenamer.exe`，无需另装 Python。
+
+### 从源码运行
 
 在 Windows 10 或 11 上安装 Python 3.12 或 3.13，再从仓库目录执行以下 PowerShell 命令。
 
@@ -31,6 +35,6 @@ py -m venv .venv
 .\build.ps1
 ```
 
-打包文件位于 `dist\RailwayReceiptRenamer.exe`。若电脑拒绝启动打包后的程序，可使用上面的 Python 启动方式。
+打包文件位于 `dist\RailwayReceiptRenamer\`。分享时请压缩整个目录，包括程序所需的文件。
 
 PDF 文字提取使用 [PyMuPDF](https://github.com/pymupdf/PyMuPDF)。PyMuPDF 由 Artifex 以 GNU AGPL v3 或商业许可提供。

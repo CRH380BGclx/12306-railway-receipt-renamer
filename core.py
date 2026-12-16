@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+APP_NAME = "中国铁路12306铁路发票改名助手"
 APP_VERSION = "1.1.0"
 HISTORY = ".railway_rename_history"
 DATE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")

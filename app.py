@@ -26,7 +26,7 @@ class App:
         self.recursive = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="请选择存放铁路电子客票的文件夹。")
         self.details = tk.StringVar(value="选中一行，可在这里查看文件路径和处理说明。")
-        self.root.title("铁路发票改名助手 1.1.0")
+        self.root.title(f"{core.APP_NAME} {core.APP_VERSION}")
         self.root.report_callback_exception = self.callback_exception
         icon = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "app.ico"
         if icon.exists():
@@ -55,7 +55,7 @@ class App:
         body.pack(fill="both", expand=True)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(6, weight=1)
-        ttk.Label(body, text="铁路发票改名助手", style="Title.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(body, text=core.APP_NAME, style="Title.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Label(body, text="选择文件夹 · 核对预览 · 一键改名", style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(4, 20))
 
         selector = ttk.Frame(body)
